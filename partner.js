@@ -30,7 +30,7 @@
   function startDialog(){
     if(S.draft&&S.dirty){toast('Sie haben einen offenen Eintrag. Bitte zuerst einreichen oder verwerfen.');return}
     P.token=null;P.comment='';
-    const opts=Object.keys(TYPES).map(k=>'<option value="'+k+'">'+esc(TYPES[k].label)+'</option>').join('');
+    const opts=Object.keys(TYPES).filter(k=>k!=='tour').map(k=>'<option value="'+k+'">'+esc(TYPES[k].label)+'</option>').join('');
     dialog('Eintrag einreichen',
       '<p class="hint">Erfassen Sie Ihr Angebot für Graubünden. Die zuständige Destination prüft den Eintrag, bevor er veröffentlicht wird.</p>'+
       '<form id="pForm" class="g" style="gap:12px">'+
