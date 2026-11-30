@@ -1,3 +1,18 @@
 /* Ergaenzungen zu style.css (style.css bleibt unveraendert).
    Hinweise und Meldungen in Formularen ueber die ganze Breite statt in einer Rasterspalte. */
 .g>p,.g>.hint,.g>.note{grid-column:1/-1}
+
+/* Qualitaet und Projekte (quality.js) */
+.qproj{border:1px solid var(--line);border-radius:var(--r);background:var(--paper);padding:10px 12px;margin:0 0 14px}
+.qproj .qhd{font-size:14px;margin-bottom:6px}
+.qproj .qlist{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.qproj .hint{margin:4px 0 0}
+.qmin{display:flex;gap:10px;align-items:flex-end;margin:0 0 10px}
+.qmin .f{flex:0 1 220px}
+
+/* Infocenter-Tags (tags.js) */
+.dsg{border-top:1px solid var(--soft);padding:6px 0}
+.dsg summary{cursor:pointer;font-size:13.5px;font-weight:600;color:#39433f;padding:4px 0}
+.dsg summary small{font-weight:400;color:var(--muted)}
+.dsg .chips{margin:6px 0 4px}
+#dsAuto .chips{margin:4px 0 10px}
