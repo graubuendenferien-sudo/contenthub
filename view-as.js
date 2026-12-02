@@ -109,7 +109,8 @@
  }
 
  /* ---------- Schreiben in der Vorschau sperren (Sicherheitsnetz auf Datenbankebene) ---------- */
- const READ_RPC=/^rpc\/(ds_fetch|ds_fetch_result)\b/;
+ /* Nur lesende Abfragen bleiben erlaubt (Infocenter-Detail, Uebermittlungsstatus, Antragsliste, KI-Vorschlaege) */
+ const READ_RPC=/^rpc\/(ds_fetch|ds_fetch_result|ds_push_status|partner_requests|ai_assist_start|ai_assist_poll)(\?|$)/;
  const origReq=DB.req;
  DB.req=function(path,o){
   const m=String(o&&o.method||'GET').toUpperCase();
