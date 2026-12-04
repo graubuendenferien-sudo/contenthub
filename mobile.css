@@ -1,0 +1,140 @@
+/* Mobile-Optimierung (mobile.js gehoert dazu).
+   Ergaenzt style.css und forms.css, die unveraendert bleiben.
+   Mobile-First-Regeln greifen bis 900px (gleiche Schwelle wie style.css). */
+
+/* ---------- Alle Breiten ---------- */
+/* Dynamische Viewport-Hoehe: Adressleiste auf iOS/Android schneidet sonst den Fuss ab */
+.app,.main{height:100vh;height:100dvh}
+.dlg{max-height:90vh;max-height:90dvh}
+img,video,canvas{max-width:100%}
+.crumb{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dh h2,.card .hd b,.aiVal{overflow-wrap:anywhere}
+.content.tbl #panel .q{min-width:min(220px,100%)}
+.menu{max-width:calc(100vw - 20px)}
+.modehint{max-width:calc(100% - 24px);text-align:center}
+.mapinfo{max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+#toast{bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px))}
+.side-bd{display:none}
+
+/* ---------- Touch-Geraete: Trefferflaechen min. 44 x 44 px (WCAG 2.5.8) ---------- */
+@media (pointer:coarse){
+  .btn,.btn.sm,.nav button,.menu button,.stat,.seg button,.chip,.x,.pill{min-height:44px}
+  .x{min-width:44px}
+  .chip.d{min-width:44px}
+  .langs button{min-height:40px;min-width:40px}
+  .chk{min-height:44px}
+  .chk input{width:22px;height:22px}
+  .list th button{min-height:44px}
+  .zoom button{width:48px;height:48px}
+  .mk{width:40px;height:40px}.mk svg{width:19px;height:19px}
+  .mk.sel{width:46px;height:46px}
+  .vx{width:20px;height:20px}
+}
+
+/* ---------- Bis 900px: Smartphone und Tablet hochkant ---------- */
+@media (max-width:900px){
+  /* iOS zoomt bei Eingabefeldern unter 16px automatisch hinein */
+  input,select,textarea,.q input,.frow select,.f input,.f select,.f textarea{font-size:16px}
+
+  /* Kopfzeile */
+  .top{gap:8px;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+  #burger{min-width:44px;min-height:44px;justify-content:center;font-size:18px}
+  #userPill{min-width:0;max-width:42vw}
+  #userPill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .menu{top:50px}
+
+  /* Navigation als Off-Canvas mit Hintergrund */
+  .side{width:min(280px,85vw);height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+  .side-bd{display:block;position:fixed;inset:0;z-index:55;background:rgba(20,28,25,.45)}
+  .side-bd[hidden]{display:none!important}
+
+  /* Statistikleiste: eine Zeile, horizontal wischbar statt mehrzeilig */
+  .stats{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px 10px;gap:4px}
+  .stats::-webkit-scrollbar{display:none}
+  .stats>*{flex:none}
+  .stats .tot{font-size:15px;margin-right:4px}
+  /* style.css blendet ".stat span" aus und trifft dabei auch das Typ-Icon (.dot).
+     Icon wieder zeigen, Beschriftung nur visuell ausblenden (Screenreader behalten den Namen). */
+  .stat .dot{display:grid!important}
+  .stat span:not(.dot),.seg span{display:inline!important;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .seg{position:sticky;right:0;box-shadow:-8px 0 8px var(--card)}
+
+  /* Such-/Filterpanel ueber der Karte */
+  #panel{left:10px;right:10px;top:10px;width:auto;max-width:none;padding:10px}
+  .content.tbl #panel{padding:10px}
+
+  /* Kartensteuerung nicht unter dem eingeklappten Formular */
+  .zoom{bottom:calc(54px + env(safe-area-inset-bottom))}
+  .mapinfo{bottom:calc(14px + env(safe-area-inset-bottom))}
+  .content:has(#drawer.min:not([hidden])) .zoom{bottom:calc(122px + env(safe-area-inset-bottom))}
+  .content:has(#drawer.min:not([hidden])) .mapinfo{bottom:calc(82px + env(safe-area-inset-bottom))}
+  .content:has(#drawer:not([hidden]):not(.min)) .zoom,
+  .content:has(#drawer:not([hidden]):not(.min)) .mapinfo{display:none}
+
+  /* Formular (Drawer) */
+  #drawer{box-shadow:none;border-left:0}
+  #drawer.min{height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -6px 20px rgba(20,30,25,.15);border-top:1px solid var(--line)}
+  .dh{flex-wrap:wrap;padding:8px 10px;gap:6px 8px}
+  .dh h2{font-size:16px}
+  .langs{order:3;flex:1 0 100%}
+  .langs button{flex:1}
+  #drawer.min .langs{display:none}
+  #ed{padding:12px 10px 24px}
+  .df{padding:8px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:6px}
+  .df #dQual{flex:1 0 100%}
+  .df .sp{display:none}
+  .df .btn{flex:1;justify-content:center}
+  .df .btn.pri{flex:2}
+  .sec{padding:10px}
+
+  /* Dialoge als Bottom-Sheet */
+  .ov{padding:0;place-items:end stretch}
+  .dlg{width:100%;max-height:92dvh;border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+}
+
+/* ---------- Bis 639px: Smartphone ---------- */
+@media (max-width:639px){
+  .crumb span{display:none}
+  .crumb{font-size:13.5px}
+  #newBtn{padding:7px 10px}
+
+  /* Formularraster: halbe Breite wird ganze Breite, Drittel werden Hälften */
+  .f.h,.f.q4{grid-column:span 6}
+  .f.t{grid-column:span 3}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qmin{flex-wrap:wrap}.qmin .f{flex:1 1 100%}
+
+  /* Tabelle als Karten. Spalten: 1 Typ, 2 Name, 3 Kategorie, 4 Ort, 5 Details, 6 Qualitaet, 7 Status, 8 Geaendert */
+  table.list,table.list tbody{display:block}
+  table.list thead{display:block;position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:1px solid var(--line)}
+  table.list thead tr{display:flex;gap:4px;overflow-x:auto;padding:4px 8px;scrollbar-width:none}
+  table.list thead tr::-webkit-scrollbar{display:none}
+  .list th{position:static;border:0;padding:0;background:none}
+  .list th:not([aria-sort]){display:none}
+  .list th button{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);min-height:36px;white-space:nowrap}
+  .list th[aria-sort="ascending"] button,.list th[aria-sort="descending"] button{border-color:var(--ink);font-weight:600;color:var(--ink)}
+  .list thead tr::before{content:"Sortieren";font-size:12.5px;color:var(--muted);align-self:center;margin-right:4px;flex:none}
+  .list tr[data-id]{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name status" "type date" "cat cat" "ort ort" "det det" "q q";gap:3px 12px;padding:12px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--soft)}
+  .list td{padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+  .list td:empty{display:none}
+  .list td:nth-child(1){grid-area:type;font-size:13px;color:var(--muted)}
+  .list td:nth-child(2){grid-area:name;font-size:15.5px}
+  .list td:nth-child(3){grid-area:cat;font-size:13.5px}
+  .list td:nth-child(4){grid-area:ort;font-size:13.5px}
+  .list td:nth-child(4)::before{content:"Ort: ";color:var(--muted)}
+  .list td:nth-child(5){grid-area:det;font-size:13.5px;color:var(--muted)}
+  .list td:nth-child(6){grid-area:q;margin-top:4px}
+  .list td:nth-child(7){grid-area:status;justify-self:end}
+  .list td:nth-child(8){grid-area:date;justify-self:end;color:var(--muted)}
+  .list td:nth-child(1) .dot{width:16px;height:16px}
+}
+
+/* ---------- Ohne Hover (Touch): Hover-Farben nicht "kleben" lassen ---------- */
+@media (hover:none){
+  .btn:hover{background:var(--card)}
+  .btn.pri:hover{background:var(--accent)}
+  .btn[aria-pressed="true"]:hover{background:var(--ink)}
+  .nav button:hover,.menu button:hover,.stat:hover,.x:hover,.zoom button:hover,.list tr[data-id]:hover{background:none}
+  .nav button[aria-current="true"]:hover{background:var(--soft)}
+  .stat[aria-pressed="true"]:hover{background:var(--paper)}
+}
