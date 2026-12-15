@@ -1,4 +1,5 @@
-/* Contenthub-Erweiterung: Organisationen, Rollen, Status, Schreibschutz, Freigabe, Bild-Upload.
+/* Contenthub-Erweiterung: Organisationen, Rollen, Status, Schreibschutz, Freigabe.
+   Der Bild-Upload ist seit 15.12.2026 entfernt (Bilder nur per Webadresse). Archiv: contenthub-backend/archiv/bild-upload/.
    Wird nach app.js und map-config.js geladen. Die Rechte werden in der Datenbank durchgesetzt;
    diese Datei sorgt nur fuer die passende Anzeige. */
 (function(){
@@ -146,64 +147,6 @@
     if(S.draft&&!canEdit(S.draft)){toast('Dieser Eintrag gehört einer anderen Destination und kann nicht gelöscht werden.');return}
     return origDel(b,e);
   };
-
-  /* ===================== Bild-Upload ===================== */
-  const IMG_TYPES=['image/jpeg','image/png','image/webp'],MAX_EDGE=2560,MAX_BYTES=10*1024*1024;
-  const origSecImage=secImage;
-  secImage=function(){
-    const html=origSecImage(),u=S.draft&&S.draft.image&&S.draft.image.url||'';
-    const own=u.indexOf(CFG.sb.url+'/storage/v1/object/public/media/')===0;
-    const extra='<div class="tools" style="margin-top:10px"><button type="button" class="btn sm" data-act="imgpick">Bild hochladen</button>'+
-      '<input type="file" id="imgFile" data-file="image" accept="image/jpeg,image/png,image/webp" hidden></div>'+
-      '<p class="hint" id="imgMsg" aria-live="polite">JPEG, PNG oder WebP. Grosse Bilder werden automatisch verkleinert.</p>'+
-      (own?'<img src="'+esc(u)+'" alt="" style="max-width:220px;max-height:150px;border-radius:8px;border:1px solid var(--line)">':'');
-    const i=html.lastIndexOf('</');
-    return i>0?html.slice(0,i)+extra+html.slice(i):html+extra;
-  };
-  ACT.imgpick=function(){
-    if(!HUB.partner){
-      if(!DB.sess){toast('Bitte zuerst anmelden, um Bilder hochzuladen.');return}
-      if(!HUB.me){toast('Ihr Konto ist noch keiner Destination zugeordnet.');return}
-    }
-    const f=$('#imgFile');if(f)f.click();
-  };
-  async function shrink(file){
-    let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw new Error('Die Datei ist kein lesbares Bild.')}
-    const big=Math.max(bmp.width,bmp.height);
-    if(big<=MAX_EDGE&&file.size<=2.5*1024*1024)return{blob:file,type:file.type};
-    const f=Math.min(1,MAX_EDGE/big),c=document.createElement('canvas');
-    c.width=Math.round(bmp.width*f);c.height=Math.round(bmp.height*f);
-    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
-    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',0.85));
-    if(!blob)throw new Error('Das Bild konnte nicht verkleinert werden.');
-    return{blob,type:'image/jpeg'};
-  }
-  async function uploadImage(file){
-    const D=S.draft,msg=()=>$('#imgMsg'),say=t=>{const m=msg();if(m)m.textContent=t};
-    if(!D||!file)return;
-    if(!IMG_TYPES.includes(file.type)){say('Nur JPEG, PNG oder WebP sind möglich.');return}
-    try{
-      say('Bild wird vorbereitet …');
-      const r=await shrink(file);
-      if(r.blob.size>MAX_BYTES){say('Das Bild ist auch verkleinert grösser als 10 MB.');return}
-      const headers={apikey:CFG.sb.key,'Content-Type':r.type,'Cache-Control':'max-age=31536000'};
-      let folder='partner';
-      if(!HUB.partner){
-        if(DB.sess.exp-Date.now()<60000)await DB.refresh();
-        headers.Authorization='Bearer '+DB.sess.access_token;folder=HUB.me.org_id;
-      }
-      const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[r.type];
-      const path=folder+'/'+D.id+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.'+ext;
-      say('Bild wird hochgeladen …');
-      const resp=await fetch(CFG.sb.url+'/storage/v1/object/media/'+path,{method:'POST',headers,body:r.blob});
-      if(!resp.ok){const j=await resp.json().catch(()=>({}));throw new Error(j.message||j.error||('HTTP '+resp.status))}
-      if(S.draft!==D)return;
-      D.image.url=CFG.sb.url+'/storage/v1/object/public/media/'+path;S.dirty=true;
-      renderEditor(true);updQual();
-      say('Bild hochgeladen. Bitte Bildbeschreibung und Urheber ergänzen und danach speichern.');
-    }catch(e){say('Upload fehlgeschlagen: '+e.message)}
-  }
-  document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.file==='image'){const f=t.files&&t.files[0];if(f)uploadImage(f)}});
 
   /* Start: Organisation laden und Liste neu aufbauen */
   if(HUB.partner)return;
