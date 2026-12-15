@@ -2,7 +2,9 @@
    - Antrag auf ein Partnerkonto (ohne Anmeldung), Freigabe im Hub unter «Partner-Antraege».
    - Passwort festlegen ueber den persoenlichen Link, Anmelden, Abmelden, Passwort vergessen.
    - «Meine Eintraege»: alle Einreichungen mit derselben E-Mail-Adresse, Oeffnen ueber den persoenlichen Link.
-   Eigene Sitzung (gr-partner-sess), die Sitzung des Hubs bleibt unberuehrt. Wird nach partner.js geladen. */
+   Eigene Sitzung (gr-partner-sess), die Sitzung des Hubs bleibt unberuehrt. Wird nach partner.js geladen.
+   Seit 15.12.2026: Der Antrag braucht eine mit dem Sicherheitscode bestaetigte Adresse (partner-code.js).
+   window.PACC.token() liefert partner-code.js das Token des Kontos fuer partner_submit, partner_load und die KI. */
 (function(){
   'use strict';
   if(!window.PARTNER||typeof ACT==='undefined'||typeof dialog!=='function')return;
@@ -37,6 +39,7 @@
     }
     return sess.access_token;
   }
+  window.PACC={token};
   async function rpc(fn,body,withAuth){
     const h={apikey:CFG.sb.key,'Content-Type':'application/json'};
     if(withAuth){const t=await token();if(!t)throw new Error('Bitte erneut anmelden.');h.Authorization='Bearer '+t}
@@ -75,6 +78,7 @@
   }
   const origStart=ACT.pstart;
   ACT.pstart=function(){origStart.apply(this,arguments);startHint()};
+  document.addEventListener('partner:form',()=>startHint());
 
   /* ---------- Meine Eintraege ---------- */
   function fmtDate(s){try{return new Date(s).toLocaleDateString('de-CH')}catch(e){return ''}}
@@ -110,7 +114,7 @@
       e.preventDefault();const b=$('#plGo');b.disabled=true;b.textContent='Anmelden …';out.innerHTML='';
       try{
         setSess(await auth('token?grant_type=password',{email:$('#plMail').value.trim(),password:$('#plPw').value}));
-        if(await loadMe()){closeDialog();toast('Angemeldet.');mineDialog()}
+        if(await loadMe()){closeDialog();toast('Angemeldet.');if(!(window.PCODE&&PCODE.done()))mineDialog()}
         else{b.disabled=false;b.textContent='Anmelden';out.innerHTML=note('err','Dieses Konto ist kein Partnerkonto.')}
       }catch(err){b.disabled=false;b.textContent='Anmelden';out.innerHTML=note('err',err.message)}
     });
@@ -126,11 +130,16 @@
 
   /* ---------- Antrag auf ein Partnerkonto ---------- */
   ACT.pacc=function(){
+    if(window.PCODE&&!PCODE.ok({codeOnly:true})){
+      PCODE.ensure({codeOnly:true,hint:'Für den Antrag auf ein Partnerkonto bestätigen Sie zuerst Ihre E-Mail-Adresse.'}).then(()=>ACT.pacc()).catch(()=>{});
+      return;
+    }
+    const vm=window.PCODE?PCODE.email():'';
     dialog('Partnerkonto beantragen',
       '<p class="hint">Mit einem Partnerkonto sehen Sie alle Ihre Einträge an einem Ort und können sie jederzeit bearbeiten. Frühere Einträge mit derselben E-Mail-Adresse erscheinen automatisch. Die zuständige Destination prüft den Antrag.</p>'+
       '<form id="paForm" class="g" style="gap:12px">'+
       '<label class="f"><span>Ihr Name</span><input id="paName" required maxlength="200" autocomplete="name"></label>'+
-      '<label class="f"><span>Ihre E-Mail</span><input id="paMail" type="email" required maxlength="200" autocomplete="email"></label>'+
+      '<label class="f"><span>Ihre E-Mail</span><input id="paMail" type="email" required maxlength="200" autocomplete="email" value="'+esc(vm)+'"'+(vm?' readonly':'')+'></label>'+
       '<label class="f"><span>Betrieb oder Organisation</span><input id="paComp" required maxlength="200" autocomplete="organization"></label>'+
       '<label class="f"><span>Postleitzahl des Betriebs</span><input id="paPlz" required inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="postal-code"></label>'+
       '<label style="position:absolute;left:-9999px" aria-hidden="true">Website<input id="paWeb" tabindex="-1" autocomplete="off"></label>'+
