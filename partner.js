@@ -1,11 +1,14 @@
 /* Partnerformular: Externe Partner erfassen einen Eintrag ohne Konto und reichen ihn zur Freigabe ein.
    Nutzt die Formulare des Contenthubs. Wird nach app.js, map-config.js und hub-ext.js geladen.
-   Die Postleitzahl wird nicht mehr am Anfang abgefragt, sondern aus der Adresse im Formular uebernommen. */
+   Die Postleitzahl wird nicht mehr am Anfang abgefragt, sondern aus der Adresse im Formular uebernommen.
+   Seit 15.12.2026: Ohne Partnerkonto zuerst die E-Mail-Adresse mit dem Sicherheitscode bestaetigen (partner-code.js).
+   Bei einem bereits eingereichten Eintrag ist die Postleitzahl gesperrt. */
 (function(){
   'use strict';
   if(!window.PARTNER||typeof HUB==='undefined'||typeof ACT==='undefined')return;
+  if(typeof PCODE==='undefined'){console.error('partner-code.js fehlt');return}
 
-  const P={name:'',email:'',plz:'',web:'',token:null,comment:'',items:[],busy:false};
+  const P={name:'',email:'',plz:'',plzLoaded:'',web:'',token:null,comment:'',items:[],busy:false};
 
   /* Hub-Oberflaeche ausblenden, Sitzung und Liste der Destination nicht verwenden */
   const st=document.createElement('style');
@@ -27,16 +30,20 @@
   }
   function waitMap(){return new Promise(res=>{const t0=Date.now();(function tick(){if(M.ready||Date.now()-t0>4000)res();else setTimeout(tick,150)})()})}
 
+  const NEED_CODE=/bestätigen Sie zuerst/i;
   function startDialog(){
     if(S.draft&&S.dirty){toast('Sie haben einen offenen Eintrag. Bitte zuerst einreichen oder verwerfen.');return}
-    P.token=null;P.comment='';
+    if(!PCODE.ok()){PCODE.ensure().then(startDialog).catch(()=>{});return}
+    P.token=null;P.comment='';P.plzLoaded='';
+    const vm=PCODE.email();if(vm)P.email=vm;
     const opts=Object.keys(TYPES).filter(k=>k!=='tour').map(k=>'<option value="'+k+'">'+esc(TYPES[k].label)+'</option>').join('');
     dialog('Eintrag einreichen',
       '<p class="hint">Erfassen Sie Ihr Angebot für Graubünden. Die zuständige Destination prüft den Eintrag, bevor er veröffentlicht wird.</p>'+
       '<form id="pForm" class="g" style="gap:12px">'+
       '<label class="f"><span>Was möchten Sie erfassen?</span><select id="pType">'+opts+'</select></label>'+
       '<label class="f"><span>Ihr Name</span><input id="pName" required maxlength="200" autocomplete="name" value="'+esc(P.name)+'"></label>'+
-      '<label class="f"><span>Ihre E-Mail</span><input id="pMail" type="email" required maxlength="200" autocomplete="email" value="'+esc(P.email)+'"></label>'+
+      '<label class="f"><span>Ihre E-Mail</span><input id="pMail" type="email" required maxlength="200" autocomplete="email" value="'+esc(P.email)+'"'+(vm?' readonly':'')+'></label>'+
+      (vm?'<p class="hint">Bestätigte Adresse. <button type="button" class="btn sm" data-act="pcswitch">Andere Adresse verwenden</button></p>':'')+
       '<label style="position:absolute;left:-9999px" aria-hidden="true">Website<input id="pWeb" tabindex="-1" autocomplete="off"></label>'+
       '<p class="hint">Ihr Name und Ihre E-Mail werden nur für Rückfragen zu diesem Eintrag verwendet und der zuständigen Destination angezeigt.</p>'+
       '<div class="f"><button class="btn pri" type="submit">Weiter zum Formular</button></div></form>'+
@@ -48,8 +55,10 @@
       closeDialog();
       openEditor(newItem(type),true);
     });
+    document.dispatchEvent(new CustomEvent('partner:form'));
   }
   ACT.pstart=startDialog;
+  ACT.pcswitch=function(){PCODE.reset();closeDialog();startDialog()};
 
   function doneDialog(r){
     const link=location.origin+location.pathname+'?t='+encodeURIComponent(P.token);
@@ -82,21 +91,29 @@
     if(v.errs.length){S.errs=v.errs;showErrs();$('#ed').scrollTop=0;toast('Bitte die markierten Pflichtangaben ergänzen ('+v.errs.length+' offen).');return}
     const zip=String((D.address&&D.address.zip)||'').trim();
     if(!/^[0-9]{4}$/.test(zip)){toast('Bitte bei der Adresse eine Postleitzahl mit 4 Ziffern angeben. Sie bestimmt die zuständige Destination.');return}
+    if(P.token&&P.plzLoaded&&zip!==P.plzLoaded){toast('Die Postleitzahl kann nachträglich nicht geändert werden (bisher '+P.plzLoaded+'). Bitte wenden Sie sich an Ihre Destination.');return}
     P.plz=zip;
     const c=clone(D);if(c.computed)delete c.computed.profile;c.modified=new Date().toISOString();
     P.busy=true;const sv=$('#drawer .df [data-act="save"]');if(sv){sv.disabled=true;sv.textContent='Wird eingereicht …'}
     try{
       const r=await rpc('partner_submit',{p_item:c,p_contact_name:P.name,p_contact_email:P.email,p_plz:P.plz,p_token:P.token,p_website:P.web||''});
       P.token=r.token;P.comment='';S.dirty=false;closeEditor();doneDialog(r);
-    }catch(e){toast('Einreichen fehlgeschlagen: '+e.message)}
+    }catch(e){
+      if(NEED_CODE.test(e.message)){
+        PCODE.reset();
+        PCODE.ensure({mail:P.email,hint:'Ihre Bestätigung ist abgelaufen. Ihr Eintrag bleibt offen. Bitte bestätigen Sie die Adresse erneut und klicken Sie danach nochmals auf «Einreichen».'})
+          .then(()=>toast('Bitte klicken Sie jetzt erneut auf «Einreichen».')).catch(()=>{});
+      }else toast('Einreichen fehlgeschlagen: '+e.message);
+    }
     P.busy=false;const b=$('#drawer .df [data-act="save"]');if(b){b.disabled=false;b.textContent=P.token?'Erneut einreichen':'Einreichen'}
   };
 
   /* Start: persoenlicher Link oder neuer Eintrag */
   const tok=new URLSearchParams(location.search).get('t');
-  if(tok){
-    rpc('partner_load',{p_token:tok}).then(async r=>{
-      P.name=r.contact_name;P.email=r.contact_email;P.plz=r.plz;
+  const LINK_HINT='Sie öffnen einen persönlichen Link. Bitte bestätigen Sie die E-Mail-Adresse, an die dieser Link geschickt wurde.';
+  function loadLink(){
+    PCODE.ensure({hint:LINK_HINT,link:true}).then(()=>rpc('partner_load',{p_token:tok})).then(async r=>{
+      P.name=r.contact_name;P.email=r.contact_email;P.plz=r.plz;P.plzLoaded=r.plz||'';
       const label=(HUB.STATUS&&HUB.STATUS[r.status])||r.status;
       if(!r.editable){
         dialog('Stand Ihres Eintrags','<div class="note '+(r.status==='published'?'ok':'')+'">Status: <b>'+esc(label)+'</b>'+(r.comment?'<br>Rückmeldung der Destination: '+esc(r.comment):'')+'</div>'+
@@ -106,6 +123,15 @@
       P.token=tok;P.comment=r.status==='changes_requested'?(r.comment||'Die Destination bittet um eine Überarbeitung.'):'';
       await waitMap();
       openEditor(Object.assign(newItem(r.item.type),r.item),false);
-    }).catch(e=>{dialog('Link nicht gültig','<div class="note err" role="alert">'+esc(e.message)+'</div><div class="tools"><button type="button" class="btn pri" data-act="pstart">Neuen Eintrag erfassen</button></div>')});
-  }else startDialog();
+    }).catch(e=>{
+      if(e.message==='abgebrochen')return;
+      const other=/anderen E-Mail-Adresse|bestätigen Sie zuerst/i.test(e.message);
+      dialog(other?'Andere E-Mail-Adresse':'Link nicht gültig','<div class="note err" role="alert">'+esc(e.message)+'</div><div class="tools">'+
+        (other?'<button type="button" class="btn pri" data-act="plinkswitch">Andere Adresse bestätigen</button><button type="button" class="btn" data-act="pstart">Neuen Eintrag erfassen</button>':
+        '<button type="button" class="btn pri" data-act="pstart">Neuen Eintrag erfassen</button>')+'</div>');
+    });
+  }
+  ACT.plinkswitch=function(){PCODE.reset();closeDialog();loadLink()};
+  if(tok)loadLink();
+  else startDialog();
 })();
